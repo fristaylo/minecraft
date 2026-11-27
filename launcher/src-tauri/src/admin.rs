@@ -296,16 +296,17 @@ pub async fn apply_update(
         incompatible: vec![],
     };
     resolve(&http, source, project_id.clone(), old.kind, &mut outcome).await?;
-    if let Some(file) = outcome
-        .draft
-        .files
-        .iter_mut()
-        .find(|file| file.meta.as_ref().is_some_and(|meta| meta.project_id == project_id))
+    let files = &mut outcome.draft.files;
+    if let Some(position) = files
+        .iter()
+        .position(|file| file.meta.as_ref().is_some_and(|meta| meta.project_id == project_id))
     {
+        let mut file = files.remove(position);
         file.side = old.side;
         file.optional = old.optional;
         file.default_enabled = old.default_enabled;
         file.policy = old.policy;
+        files.insert(index.min(files.len()), file);
     }
     save(&app, &outcome.draft).await?;
     Ok(outcome)

@@ -2,7 +2,7 @@ use anyhow::{bail, Result};
 use futures_util::future::try_join;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -21,7 +21,7 @@ use crate::download::Ctx;
 use crate::loader::CREATE_NO_WINDOW;
 use crate::loader::LoaderKind;
 use crate::settings::{AfterLaunch, Settings, WindowMode};
-use crate::{authlib, java, loader, minecraft, AppState};
+use crate::{authlib, java, loader, minecraft, sync, AppState};
 
 #[cfg(windows)]
 const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
@@ -46,6 +46,8 @@ pub struct Instance {
     pub loader: Loader,
     pub java_major: Option<u32>,
     pub server: Option<String>,
+    #[serde(default)]
+    pub packs: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -200,7 +202,13 @@ async fn prepare(
     args.push(version.main_class.clone());
     args.extend(game.iter().map(|a| fill(a, &vars)));
     let fullscreen = matches!(settings.window.mode, WindowMode::Fullscreen);
-    write_options(&game_dir, fullscreen).await?;
+    sync::write_options(
+        &game_dir,
+        fullscreen,
+        &instance.packs,
+        &minecraft::jar_path(ctx, &version),
+    )
+    .await?;
     if !fullscreen {
         args.extend([
             "--width".to_owned(),
@@ -426,43 +434,4 @@ fn fill(template: &str, vars: &[(&str, String)]) -> String {
 
 fn null_as_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
-}
-
-async fn write_options(game_dir: &Path, fullscreen: bool) -> Result<()> {
-    let path = game_dir.join("options.txt");
-    let line = format!("fullscreen:{fullscreen}");
-    let existing = match tokio::fs::read_to_string(&path).await {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e.into()),
-    };
-    let mut found = false;
-    let mut lines: Vec<String> = existing
-        .lines()
-        .map(|l| {
-            if l.starts_with("fullscreen:") {
-                found = true;
-                line.clone()
-            } else {
-                with_compat_pack(l).unwrap_or_else(|| l.to_owned())
-            }
-        })
-        .collect();
-    if !found {
-        lines.push(line);
-    }
-    tokio::fs::write(&path, lines.join("\n") + "\n").await?;
-    Ok(())
-}
-
-fn with_compat_pack(line: &str) -> Option<String> {
-    const COMPAT_PACK: &str = "vanillabackport:freshly_animated_legacy";
-    let mut packs: Vec<String> =
-        serde_json::from_str(line.strip_prefix("resourcePacks:")?).ok()?;
-    packs.retain(|p| p != COMPAT_PACK);
-    let fresh = packs
-        .iter()
-        .position(|p| p.starts_with("file/") && p.contains("FreshAnimations"))?;
-    packs.insert(fresh + 1, COMPAT_PACK.to_owned());
-    Some(format!("resourcePacks:{}", serde_json::to_string(&packs).ok()?))
 }
