@@ -60,6 +60,7 @@ services:
     minecraft:
         image: itzg/minecraft-server:java21
         restart: unless-stopped
+        stop_grace_period: 2m
         environment:
             EULA: "TRUE"
             TYPE: ${MC_LOADER}
@@ -73,7 +74,7 @@ services:
             ENFORCE_WHITELIST: "TRUE"
             VIEW_DISTANCE: "12"
             SIMULATION_DISTANCE: "8"
-            SYNC_CHUNK_WRITES: "FALSE"
+            SYNC_CHUNK_WRITES: "TRUE"
             MAX_TICK_TIME: "-1"
             ENABLE_RCON: "TRUE"
             RCON_PASSWORD: ${RCON_PASSWORD}
