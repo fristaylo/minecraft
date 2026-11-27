@@ -15,7 +15,7 @@ permissions:
 
 jobs:
     release:
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '--fix')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '--fix mods') || (contains(github.event.head_commit.message, '--fix') && !contains(github.event.head_commit.message, '--fix launcher'))
         runs-on: ubuntu-latest
         env:
             GH_TOKEN: ${{ github.token }}
