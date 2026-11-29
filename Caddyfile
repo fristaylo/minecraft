@@ -12,6 +12,7 @@
 		root * /data/textures
 		try_files {path}.png
 		header Content-Type image/png
+		header Access-Control-Allow-Origin *
 		file_server
 	}
 }

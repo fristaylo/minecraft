@@ -52,7 +52,10 @@ export function SkinViewer({
     const options = { model: model === 'slim' ? 'slim' : 'default' } as const;
     viewer
       .loadSkin(skin?.url ?? defaultSkin(), options)
-      .catch(() => viewer.loadSkin(defaultSkin(), options))
+      .catch((error: unknown) => {
+        console.warn('Failed to load skin, using default', skin?.url, error);
+        return viewer.loadSkin(defaultSkin(), options);
+      })
       .then(() => setReady(true));
   }, [viewer, skin?.url, model]);
 

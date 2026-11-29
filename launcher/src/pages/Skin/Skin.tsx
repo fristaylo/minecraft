@@ -17,7 +17,8 @@ export function Skin() {
   const account = useAccount();
   const { setAccount } = useSession();
   const toast = useToast();
-  const [model, setModel] = useState<SkinModel>(account.skin?.model ?? 'classic');
+  const [pickedModel, setPickedModel] = useState<SkinModel | null>(null);
+  const model = pickedModel ?? account.skin?.model ?? 'classic';
   const [file, setFile] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState<'save' | 'reset' | 'apply' | null>(null);
@@ -48,7 +49,7 @@ export function Skin() {
         <div className={s.stack}>
           <div className="panel">
             <h3>Модель</h3>
-            <ModelPicker value={model} onChange={setModel} />
+            <ModelPicker value={model} onChange={setPickedModel} />
           </div>
           <div className="panel">
             <h3>Каталог</h3>
@@ -135,7 +136,7 @@ export function Skin() {
     try {
       const me = await action();
       setAccount(me);
-      setModel(me.skin?.model ?? model);
+      setPickedModel(null);
       setPreview(null);
       toast(title, desc);
     } catch (error) {
